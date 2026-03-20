@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Blue Carbon MRV — Admin Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div id="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo-row">
+      <div class="auth-logo">⚙️</div>
+      <div class="auth-logo-text"><h1>Blue Carbon MRV</h1><span>Admin &amp; Verifier Portal</span></div>
+    </div>
+    <div id="auth-login-panel">
+      <div class="auth-title">Admin Sign In</div>
+      <p class="auth-sub">Only admins and verifiers can access this dashboard.</p>
+      <div id="auth-error" class="auth-error"></div>
+      <div class="field"><label>Email</label><input type="email" id="l-email" placeholder="admin@nccr.gov.in"/></div>
+      <div class="field"><label>Password</label><input type="password" id="l-pass" placeholder="••••••••"/></div>
+      <button class="btn btn-gold btn-full" onclick="doLogin()" style="margin-top:6px">Access Dashboard →</button>
+      <div class="auth-register-link">First time? <a onclick="showRegister()">Create admin account</a></div>
+    </div>
+    <div id="auth-register-panel" style="display:none">
+      <div class="auth-title">Create Admin Account</div>
+      <p class="auth-sub">Register as an admin or verifier to manage projects.</p>
+      <div id="reg-error" class="auth-error"></div>
+      <div class="field-grid" style="margin-bottom:0">
+        <div class="field full"><label>Full Name</label><input id="r-name" placeholder="Dr. Rajesh Kumar"/></div>
+        <div class="field"><label>Email</label><input type="email" id="r-email" placeholder="admin@nccr.gov.in"/></div>
+        <div class="field"><label>Password (min 8 chars)</label><input type="password" id="r-pass" placeholder="••••••••"/></div>
+        <div class="field"><label>Role</label>
+          <select id="r-role"><option value="admin">Admin (NCCR)</option><option value="verifier">Verifier</option></select>
+        </div>
+        <div class="field full"><label>Organisation</label><input id="r-org" placeholder="NCCR / Forest Department"/></div>
+        <div class="field full"><label>Admin Key (required)</label><input type="password" id="r-adminkey" placeholder="Contact NCCR for admin key"/></div>
+      </div>
+      <button class="btn btn-gold btn-full" onclick="doAdminRegister()" style="margin-top:14px">Create Account →</button>
+      <div class="auth-register-link"><a onclick="showLogin()">← Back to login</a></div>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <aside class="sidebar">
+    <div class="sidebar-top"><div class="sidebar-logo">⚙️</div><h1>Blue Carbon MRV</h1><span>Admin Portal</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Overview</div>
+      <div class="nav-item active" onclick="gotoPage('dashboard',this)"><span class="nav-icon">📊</span>Dashboard</div>
+      <div class="nav-section">Review Queue</div>
+      <div class="nav-item" onclick="gotoPage('uploads',this)"><span class="nav-icon">📸</span>Upload Queue<span class="nav-badge" id="nb-uploads">0</span></div>
+      <div class="nav-item" onclick="gotoPage('projects',this)"><span class="nav-icon">🌿</span>All Projects<span class="nav-badge" id="nb-pending" style="background:#f59e0b;color:#000">0</span></div>
+      <div class="nav-section">Carbon</div>
+      <div class="nav-item" onclick="gotoPage('credits',this)"><span class="nav-icon">🪙</span>Carbon Credits<span class="nav-badge gold" id="nb-minted">0</span></div>
+      <div class="nav-item" onclick="gotoPage('blockchain',this)"><span class="nav-icon">⛓️</span>Blockchain</div>
+      <div class="nav-section">System</div>
+      <div class="nav-item" onclick="gotoPage('contract',this)"><span class="nav-icon">📜</span>Smart Contract</div>
+      <div class="nav-item" onclick="gotoPage('map',this)"><span class="nav-icon">🗺️</span>Map View</div>
+      <div class="nav-item" onclick="gotoPage('users',this)"><span class="nav-icon">👥</span>Users</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="user-ava" id="sb-ava">A</div>
+        <div style="flex:1;min-width:0"><div class="user-name" id="sb-name">Admin</div><div class="user-role-tag" id="sb-role">Admin</div></div>
+        <button class="btn btn-ghost btn-xs" onclick="doLogout()">Exit</button>
+      </div>
+      <div class="chain-status"><div class="chain-dot"></div><span>Block <span id="chain-num" class="mono">—</span></span><span style="margin-left:auto;font-size:10px" id="chain-time"></span></div>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div><div class="page-title" id="topbar-title">Dashboard</div><div class="page-sub" id="topbar-sub">Platform overview</div></div>
+      <div class="topbar-right"><div class="block-chip">⛓️ <span id="block-display">—</span></div></div>
+    </div>
+    <div class="content">
+
+      <div class="page active" id="page-dashboard">
+        <div class="stats-row">
+          <div class="stat-card"><div class="s-icon">🌿</div><div class="s-lbl">Total Projects</div><div class="s-val" id="s-total">—</div><div class="s-sub">Registered sites</div></div>
+          <div class="stat-card"><div class="s-icon">⏳</div><div class="s-lbl">Pending Review</div><div class="s-val red" id="s-pending">—</div><div class="s-sub">Needs action</div></div>
+          <div class="stat-card"><div class="s-icon">📸</div><div class="s-lbl">Unreviewed Uploads</div><div class="s-val" id="s-uploads" style="color:var(--gold)">—</div><div class="s-sub">Images in queue</div></div>
+          <div class="stat-card"><div class="s-icon">🪙</div><div class="s-lbl">CO₂ Minted (t)</div><div class="s-val teal" id="s-minted">—</div><div class="s-sub">BCT tokens issued</div></div>
+        </div>
+        <div class="g2">
+          <div class="card"><div class="card-head"><div><div class="card-title">Credits by Ecosystem</div><div class="card-sub">Minted tonnes CO₂e</div></div></div><canvas id="chart-eco" height="160"></canvas></div>
+          <div class="card"><div class="card-head"><div><div class="card-title">Project Pipeline</div><div class="card-sub">Status overview</div></div></div><canvas id="chart-pipe" height="160"></canvas></div>
+        </div>
+        <div class="card"><div class="card-head"><div class="card-title">Recent Upload Queue</div><button class="btn btn-ghost btn-sm" onclick="gotoPage('uploads',null)">View All →</button></div><div id="dash-recent-uploads"></div></div>
+      </div>
+
+      <div class="page" id="page-uploads">
+        <div class="filter-bar">
+          <select id="upl-filter" onchange="renderUploads()"><option value="pending_review">Pending Review</option><option value="">All Uploads</option></select>
+          <div class="ml-auto" style="font-size:13px;color:var(--text2)" id="upload-count"></div>
+        </div>
+        <div id="uploads-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px"></div>
+      </div>
+
+      <div class="page" id="page-projects">
+        <div class="filter-bar">
+          <input type="text" id="proj-search" placeholder="🔍  Search projects…" oninput="renderProjects()"/>
+          <select id="proj-status-filter" onchange="renderProjects()"><option value="">All Statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="minted">Minted</option><option value="rejected">Rejected</option></select>
+        </div>
+        <div class="card"><div class="tbl-wrap" id="proj-tbl"></div></div>
+      </div>
+
+      <div class="page" id="page-credits">
+        <div class="stats-row" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat-card"><div class="s-lbl">Total BCT Minted</div><div class="s-val teal" id="c-total">—</div><div class="s-sub">Blue Carbon Tokens</div></div>
+          <div class="stat-card"><div class="s-lbl">Projects Tokenised</div><div class="s-val" id="c-count">—</div><div class="s-sub">Minted projects</div></div>
+          <div class="stat-card"><div class="s-lbl">Blockchain Txns</div><div class="s-val green" id="c-txns">—</div><div class="s-sub">On-chain records</div></div>
+        </div>
+        <div class="card"><div class="card-head"><div><div class="card-title">Minted Carbon Credits (BCT)</div><div class="card-sub">ERC-20 tokens on blockchain</div></div></div><div class="tbl-wrap" id="credits-tbl"></div></div>
+      </div>
+
+      <div class="page" id="page-blockchain">
+        <div class="g2" style="margin-bottom:0">
+          <div class="card"><div class="card-head"><div class="card-title">Network</div></div><div id="chain-info-rows"></div></div>
+          <div class="card"><div class="card-head"><div class="card-title">Contract Stats</div></div><div id="contract-stats-rows"></div></div>
+        </div>
+        <div class="card"><div class="card-head"><div><div class="card-title">All Transactions</div><div class="card-sub">Real-time event feed</div></div><button class="btn btn-ghost btn-sm" onclick="renderBlockchain()">⟳ Refresh</button></div><div id="tx-feed"></div></div>
+      </div>
+
+      <div class="page" id="page-contract">
+        <div class="deploy-card"><div class="deploy-status"><span id="deploy-status-icon">⚙️</span><span id="deploy-status-text">Smart Contract Status</span></div><div id="deploy-addr-display"></div><div id="deploy-actions" style="margin-top:14px"></div></div>
+        <div class="g2">
+          <div class="card"><div class="card-head"><div class="card-title">Contract Functions</div></div><div id="contract-functions"></div></div>
+          <div class="card"><div class="card-head"><div class="card-title">ABI Summary</div></div><div id="abi-summary"></div></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-map">
+        <div class="card"><div class="card-head"><div><div class="card-title">Project Locations</div><div class="card-sub" id="map-sub">Loading…</div></div></div><div id="proj-map"></div></div>
+      </div>
+
+      <div class="page" id="page-users">
+        <div class="card"><div class="card-head"><div class="card-title">All Users</div><button class="btn btn-ghost btn-sm" onclick="renderUsers()">⟳ Refresh</button></div><div class="tbl-wrap" id="users-tbl"></div></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<div class="modal-bg" id="modal-detail">
+  <div class="modal modal-lg">
+    <div class="modal-head"><div><div class="modal-title" id="det-title">Project</div><div style="font-size:12px;color:var(--text2);margin-top:2px" id="det-sub"></div></div><button class="modal-x" onclick="closeModal('modal-detail')">×</button></div>
+    <div id="det-body"></div><div class="modal-footer" id="det-footer"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-mint">
+  <div class="modal">
+    <div class="modal-head"><div><div class="modal-title">🪙 Mint Carbon Credits</div><div style="font-size:12px;color:var(--text2);margin-top:2px">Creates an immutable on-chain transaction</div></div><button class="modal-x" onclick="closeModal('modal-mint')">×</button></div>
+    <div id="mint-body"></div><div class="modal-footer" id="mint-footer"></div>
+  </div>
+</div>
+
+<div id="lightbox" onclick="closeLightbox()"><img id="lb-img" alt=""/></div>
+<div class="toast-stack" id="toasts"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages.js"></script>
+</body>
+</html>

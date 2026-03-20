@@ -1,0 +1,10 @@
+node_modules/
+.env
+backend/uploads/
+backend/src/contractAddress.json
+blockchain/artifacts/
+blockchain/cache/
+blockchain/ignition/
+*.log
+.DS_Store
+Thumbs.db
